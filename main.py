@@ -23,21 +23,21 @@ import makefun_bot  # noqa: E402
 
 SOL = makefun_bot.LAMPORTS_PER_SOL
 # Entry band: real reserves (lamports) a coin must show before we touch it.
-MIN_RESERVE = 3 * SOL
-MAX_RESERVE = 65 * SOL
-BASE_STAKE = SOL // 20            # 0.05 SOL
+MIN_RESERVE = 15 * SOL // 10
+MAX_RESERVE = 28 * SOL
+BASE_STAKE = SOL // 25            # 0.04 SOL
 MIN_STAKE = SOL // 50             # 0.02 SOL, safely over the 0.01 round-trip bar
 MAX_STAKE = SOL // 10             # 0.10 SOL on the strongest signals
 BUY_SLIPPAGE_BPS = 2500
 SELL_SLIPPAGE_BPS = 3000
 MAX_ENTRIES = 90                  # hard churn cap for the whole window
-STOP_LOSS = 0.78                  # sell if mark value < 78% of cost
-TAKE_PROFIT = 1.50                # sell all at +50% mark over cost
-TRAIL_ARM = 1.25                  # trailing stop arms at +25%
-TRAIL_DROP = 0.82                 # ...and fires 18% below the peak mark
-MAX_HOLD_SLOTS = 6000             # ~40 min: free the slot, bank whatever it is
-STALE_HOLD_SLOTS = 3000           # ~20 min without +10% means the idea failed
-SILENCE_SLOTS = 900               # no trades on the coin: momentum is dead
+STOP_LOSS = 0.85                  # sell if mark value < 85% of cost
+TAKE_PROFIT = 1.35                # sell all at +35% mark over cost
+TRAIL_ARM = 1.15                  # trailing stop arms at +15%
+TRAIL_DROP = 0.88                 # ...and fires 12% below the peak mark
+MAX_HOLD_SLOTS = 2500             # ~40 min: free the slot, bank whatever it is
+STALE_HOLD_SLOTS = 1200           # ~20 min without +10% means the idea failed
+SILENCE_SLOTS = 500               # no trades on the coin: momentum is dead
 LOSS_PAUSE_SLOTS = 4000           # stand down after 2 straight losing exits
 
 
@@ -119,14 +119,14 @@ def signal_ok(state, mint, slot, relaxed):
         return -1
     if reserve < coin.peak_reserve * 0.82:      # already dumping from its high
         return -1
-    if not (15 <= age <= (2500 if not relaxed else 6000)):
+    if not (15 <= age <= (1200 if not relaxed else 6000)):
         return -1
     trades = coin.buys + coin.sells
-    need_trades = 28 if not relaxed else 14
-    need_buyers = 13 if not relaxed else 7
+    need_trades = 22 if not relaxed else 12
+    need_buyers = 18 if not relaxed else 8
     if trades < need_trades or len(coin.buyers) < need_buyers:
         return -1
-    if coin.buys < trades * (0.66 if not relaxed else 0.58):
+    if coin.buys < trades * (0.72 if not relaxed else 0.60):
         return -1
     if coin.flow <= 0:                          # net flow must still be in
         return -1
@@ -137,12 +137,12 @@ def signal_ok(state, mint, slot, relaxed):
     # Price vs the fresh-curve price (30 SOL virtual / 1.073e15 tokens):
     # up enough to prove demand, not so far that we are exit liquidity.
     multiple = price(curve) / (30 * SOL / 1073000000000000)
-    if not (1.35 <= multiple <= (7.0 if not relaxed else 9.0)):
+    if not (1.20 <= multiple <= (3.5 if not relaxed else 9.0)):
         return -1
     strength = 0
     if len(coin.buyers) >= 25:
         strength += 1
-    if reserve >= 12 * SOL and coin.buys >= trades * 0.75:
+    if reserve >= 8 * SOL and coin.buys >= trades * 0.75:
         strength += 1
     return strength
 
