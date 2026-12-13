@@ -39,6 +39,9 @@ MAX_HOLD_SLOTS = 2500             # ~40 min: free the slot, bank whatever it is
 STALE_HOLD_SLOTS = 1200           # ~20 min without +10% means the idea failed
 SILENCE_SLOTS = 500               # no trades on the coin: momentum is dead
 LOSS_PAUSE_SLOTS = 4000           # stand down after 2 straight losing exits
+PEAK_RESERVE_FLOOR = 0.82         # reserve must stay within 18% of its peak
+WHALE_COOLDOWN_SLOTS = 250        # wait this long after a >=0.5 SOL sell
+ACTIVE_TRADE_SLOTS = 120          # coin must have traded this recently
 
 
 class Coin:
@@ -117,7 +120,7 @@ def signal_ok(state, mint, slot, relaxed):
     min_reserve = MIN_RESERVE if not relaxed else 15 * SOL // 10
     if not (min_reserve <= reserve <= MAX_RESERVE):
         return -1
-    if reserve < coin.peak_reserve * 0.82:      # already dumping from its high
+    if reserve < coin.peak_reserve * PEAK_RESERVE_FLOOR:  # dumping from high
         return -1
     if not (15 <= age <= (1200 if not relaxed else 6000)):
         return -1
@@ -130,9 +133,9 @@ def signal_ok(state, mint, slot, relaxed):
         return -1
     if coin.flow <= 0:                          # net flow must still be in
         return -1
-    if slot - coin.big_sell_slot < 250:         # a whale just left; wait
+    if slot - coin.big_sell_slot < WHALE_COOLDOWN_SLOTS:  # whale just left
         return -1
-    if slot - coin.last_trade > 120:            # must be actively trading
+    if slot - coin.last_trade > ACTIVE_TRADE_SLOTS:  # must be actively trading
         return -1
     # Price vs the fresh-curve price (30 SOL virtual / 1.073e15 tokens):
     # up enough to prove demand, not so far that we are exit liquidity.
